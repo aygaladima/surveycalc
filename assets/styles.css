@@ -112,6 +112,7 @@ input[type="number"], #calculator-search, .result-item dd, table, .project-tools
 .result-item dt { color: var(--muted); }
 .result-item dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .result-item dd.pass { color: var(--success); font-weight: 700; }
+.result-item dd.fail { color: var(--error); font-weight: 700; }
 .table-wrap { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 caption { padding: 6px 0 10px; color: var(--muted); font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-size: 1.1rem; font-weight: 700; text-align: left; }

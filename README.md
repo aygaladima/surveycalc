@@ -9,9 +9,14 @@ SurveyCalc Pro is an open-source surveying calculator for students and working s
 | Group | Calculator |
 | --- | --- |
 | Coordinate geometry | Join and polar: coordinates from a bearing and distance |
+| Basics and units | Survey unit converter for length, area, and angle |
+| Coordinate geometry | Coordinate observations between successive points |
 | Traverse | Bowditch adjustment and closure report |
+| Traverse | Transit adjustment and closure report |
+| Traverse | Interior-angle closure and adjustment with a user-supplied tolerance |
+| Coordinate geometry | 2D similarity and affine transformations from common points |
 | Coordinate geometry | Parcel area and perimeter by coordinates |
-| Levelling | Rise-and-fall reduction with arithmetic check |
+| Levelling | Rise-and-fall and height-of-instrument reductions |
 
 The planned A–N scope is recorded in [`docs/PLAN.md`](docs/PLAN.md). Only calculators listed above are currently available; the broader scope is not yet complete.
 

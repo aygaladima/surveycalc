@@ -6,10 +6,17 @@ Select a calculator from the side navigation, or search for a word such as “ar
 
 ## Input formats
 
+- **Survey unit converter:** choose a quantity and compatible source/destination units. It supports metric and common imperial lengths, area units, decimal degrees, DMS, gon, and radians.
+
 - **Join and polar:** start northing, start easting, bearing, and distance. Bearings accept decimal degrees, three-part DMS (for example `45 30 15`), or quadrant form (for example `N 45 30 E`).
+- **Coordinate observations:** one `point,easting,northing` row per point. Each successive pair reports ΔN, ΔE, distance, azimuth, and quadrant bearing.
 - **Bowditch traverse:** one `station,bearing,distance` row per leg. At least three legs are required. The traverse is balanced by leg length.
+- **Transit traverse:** uses the same leg format and distributes latitude/departure errors in proportion to absolute latitude/departure.
+- **Interior-angle closure:** one `station,angle` row per angle, with DMS or decimal angle values. Enter the tolerance constant from your applicable survey specification; no official default is provided.
 - **Coordinate area:** one `point,easting,northing` row per parcel corner. The points must follow the parcel boundary in either direction.
 - **Rise and fall:** one `station,BS/IS/FS,staff-reading` row per sight. A foresight at a turning point is followed by a backsight at the same station.
+- **Height of instrument:** uses the same level-book format with a height-of-collimation calculation.
+- **2D common-point transformation:** one `name,source E,source N,target E,target N` row per control point; choose similarity or affine.
 
 All length values are metres. The level calculator optionally accepts a known closing reduced level and distributes its closure correction equally by completed instrument set-up.
 

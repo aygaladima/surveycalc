@@ -2,35 +2,29 @@
 
 ## Current status
 
-Phases 0 and 1 are complete and published to the public `main` branch. The repository is `https://github.com/aygaladima/surveycalc`; the live site is `https://aygaladima.github.io/surveycalc/`.
-
-The worktree remains on isolated branch `aygaladima-surveycalc-pro-build`. GitHub Pages is enabled for Actions deployment. Repository description, website, and topics are configured.
+Phases 0 and 1 are complete and published to the public `main` branch. Phase 2 is in progress on the isolated worktree branch `aygaladima-surveycalc-pro-build`. The current public app is at `https://aygaladima.github.io/surveycalc/`.
 
 ## Completed
 
 - Phase 0: plan, test approach, constants verification gates, A–N audit, and initial decisions recorded and pushed.
-- Phase 1: responsive modular app shell, registry and schema renderer, theme/decimal settings, browser projects, CSV/copy/print actions, PWA shell, matrix utilities, test and Pages workflows, MIT license, contributor/source/formula/user documentation, and the first four calculators.
-- Calculators available: join/polar; Bowditch traverse; coordinate area; rise-and-fall levelling.
+- Phase 1: modular app shell, schema renderer, theme/decimal settings, browser projects, CSV/copy/print exports, PWA shell, matrix utilities, MIT/license and documentation, tests, and Pages deployment.
+- Current calculators: unit converter; join/polar; coordinate observations; Bowditch and Transit traverse adjustment; interior-angle closure; coordinate area; 2D similarity/affine transformation; rise-and-fall and height-of-instrument levelling.
+- Phase 2 additions in the worktree: coordinate-pair reduction, Transit adjustment, interior-angle check with user-supplied tolerance, height-of-instrument reduction, planar common-point transformations, QR least-squares solver, and basic survey unit conversion.
 
 ## Verification
 
-- Local and GitHub Actions `npm test`: all 15 tests pass.
-- `node --check src\\ui\\app.js`: passes.
-- `git diff --check`: passes.
-- GitHub Actions test run [47337159724](https://github.com/aygaladima/surveycalc/actions/runs/47337159724) passed.
-- Pages deployment [47337159727](https://github.com/aygaladima/surveycalc/actions/runs/47337159727) passed. The site, app module, and service worker each returned HTTP 200.
-- Credential scan found no credentials; no files exceed 1 MiB. Contact-pattern matches were reviewed and are only CSS/formula/numeric values, not personal contact details.
-- Local static server returned HTTP 200. The browser preview canvas could not be opened by the app, so interactive visual verification remains outstanding.
+- Current local `npm test`: 22 tests pass, covering the registered examples, calculation edge cases, matrix operations, transformations, and unit conversions.
+- All JavaScript files pass `node --check`; `git diff --check` passes.
+- Phase 1 GitHub Actions tests and Pages deployment passed, and the live site and key app assets returned HTTP 200.
+- Current Phase 2 changes have not yet been pushed or run in GitHub Actions.
 
-## Known gaps and verification gates
+## Remaining work and limits
 
-- The reference prototype is absent. System font fallbacks are used; no fonts are bundled and the app makes no external font requests.
-- Length-unit and angle-format settings beyond decimal precision are not implemented yet.
-- Calculator tests use transparent hand-calculated cases. Specific worked examples from the named textbooks have not yet been cross-checked or cited by example number.
-- No geodetic constants or official tolerances are implemented.
-- The standalone offline HTML file, comprehensive modules A–N, and v1.0.0 release are not complete.
-- No accessibility audit or double-click offline-bundle test has been done.
+- Phase 2 is not complete. Missing priority-core work includes CSV upload with column mapping and row-level preview, the full coordinate/traverse workflow and angular-observation integration, levelling closure tolerances and distance-based adjustment, and sourced geodetic/datum/projection transformations. Modules A–D are also only partially implemented.
+- The planar common-point transformation is not a datum shift or projection. No geodetic constants or official tolerances are implemented.
+- Tests use hand-calculated cases; specific textbook example numbers have not yet been cross-checked.
+- No font files are bundled; system fallbacks are used with no external font requests. Visual canvas verification, the full accessibility audit, offline single-file bundle, Phases 3–8, and v1.0.0 release remain outstanding.
 
 ## Next step
 
-Begin Phase 2: complete the priority core calculators and expand modules A–D, verifying every added formula and parameter before it is marked complete.
+Continue Phase 2 by implementing reusable CSV upload, column mapping, and row-by-row validation for coordinate, traverse, and level observations. Then complete the priority-core workflows and source-check their test examples before starting Phase 3.

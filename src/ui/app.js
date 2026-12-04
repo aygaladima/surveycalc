@@ -84,6 +84,39 @@ function getSummary(calculator, result) {
         ["Relative precision", `1 : ${numberText(result.precisionRatio)}`],
         ["Adjusted close", `${numberText(result.closure.northing)} N, ${numberText(result.closure.easting)} E`],
       ];
+    case "transit":
+      return [
+        ["Perimeter", `${numberText(result.perimeter)} m`],
+        ["Northing misclosure", `${numberText(result.misclosureN)} m`],
+        ["Easting misclosure", `${numberText(result.misclosureE)} m`],
+        ["Closing error", `${numberText(result.closingError)} m`],
+        ["Relative precision", `1 : ${numberText(result.precisionRatio)}`],
+        ["Adjusted close", `${numberText(result.closure.northing)} N, ${numberText(result.closure.easting)} E`],
+      ];
+    case "angular-closure":
+      return [
+        ["Observed sum", `${numberText(result.observedDegrees)}°`],
+        ["Expected sum", `${numberText(result.expectedDegrees)}°`],
+        ["Angular misclosure", `${numberText(result.misclosureArcseconds)}″`],
+        ["Allowed tolerance", `±${numberText(result.toleranceArcseconds)}″`],
+        ["Tolerance check", result.passesTolerance ? "Passes" : "Fails"],
+      ];
+    case "coordinate-observations":
+      return [
+        ["Coordinate legs", result.rows.length],
+        ["Total distance", `${numberText(result.totalDistance)} m`],
+      ];
+    case "coordinate-transformation":
+      return [
+        ["Method", result.method],
+        ["Translation E", numberText(result.translationE)],
+        ["Translation N", numberText(result.translationN)],
+        ["Residual RMS", numberText(result.rms)],
+        ...(result.scale === undefined ? [] : [["Scale", numberText(result.scale)]]),
+        ...(result.rotationRadians === undefined ? [] : [["Rotation", `${numberText(result.rotationRadians)} rad`]]),
+      ];
+    case "unit-converter":
+      return [["Converted value", `${numberText(result.result.value)} ${result.result.unit}`]];
     case "coordinate-area":
       return [
         ["Area", `${numberText(result.area)} m²`],
@@ -94,6 +127,15 @@ function getSummary(calculator, result) {
         ["Boundary check", result.selfIntersects ? "Self-intersection detected" : "No crossing detected"],
       ];
     case "rise-fall":
+      return [
+        ["Starting RL", `${numberText(result.startRL)} m`],
+        ["Closing RL", `${numberText(result.endRL)} m`],
+        ["ΣBS − ΣFS", `${numberText(result.arithmeticDifference)} m`],
+        ["Arithmetic check", "Passes"],
+        ["Set-ups", result.setupCount],
+        ["Closing error", result.closingError === null ? "Not checked" : `${numberText(result.closingError)} m`],
+      ];
+    case "height-of-instrument":
       return [
         ["Starting RL", `${numberText(result.startRL)} m`],
         ["Closing RL", `${numberText(result.endRL)} m`],
@@ -148,6 +190,9 @@ function fieldMarkup(field) {
   const value = currentInputs[field.name] ?? "";
   const optional = field.optional ? " (optional)" : "";
   const common = `id="field-${escapeHtml(field.name)}" name="${escapeHtml(field.name)}"`;
+  if (field.type === "select") {
+    return `<label class="field" for="field-${escapeHtml(field.name)}">${escapeHtml(field.label)}<select ${common}>${field.options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${currentInputs[field.name] === value ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select></label>`;
+  }
   if (field.type === "textarea") {
     return `<label class="field field-wide" for="field-${escapeHtml(field.name)}">${escapeHtml(field.label)}${optional}<textarea ${common} rows="6" spellcheck="false">${escapeHtml(value)}</textarea></label>`;
   }
@@ -158,7 +203,7 @@ function resultsMarkup(calculator, result) {
   if (!result) return `<p class="empty-note">Enter valid values to see the result.</p>`;
   const summary = getSummary(calculator, result);
   const warnings = calculator.warnings ? calculator.warnings(result) : [];
-  return `${warnings.map((warning) => `<p class="warning" role="status">${escapeHtml(warning)}</p>`).join("")}<dl class="result-grid">${summary.map(([label, value]) => `<div class="result-item"><dt>${escapeHtml(label)}</dt><dd class="${value === "Passes" ? "pass" : ""}">${escapeHtml(value)}</dd></div>`).join("")}</dl>${renderTable(calculator, result)}`;
+  return `${warnings.map((warning) => `<p class="warning" role="status">${escapeHtml(warning)}</p>`).join("")}<dl class="result-grid">${summary.map(([label, value]) => `<div class="result-item"><dt>${escapeHtml(label)}</dt><dd class="${value === "Passes" ? "pass" : value === "Fails" ? "fail" : ""}">${escapeHtml(value)}</dd></div>`).join("")}</dl>${renderTable(calculator, result)}`;
 }
 
 function renderCalculator() {

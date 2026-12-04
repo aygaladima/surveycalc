@@ -40,3 +40,19 @@ For two consecutive unique ground points, change in reduced level is the previou
 - If a known closing RL is supplied, the difference is distributed equally per completed instrument set-up.
 
 The app does not apply a precision-class tolerance because no authorized tolerance profile has been sourced.
+
+## Transit traverse
+
+Latitude corrections are proportional to each leg's absolute latitude divided by the sum of absolute latitudes; departure corrections are proportional to absolute departures. The corrections in each coordinate component sum to the negative of that component's misclosure.
+
+## Height of instrument
+
+- HI = known RL + backsight
+- Point RL = HI − intermediate sight or foresight
+- ΣBS − ΣFS = last RL − first RL
+
+When a known closing RL is supplied, the closing error is distributed by instrument set-up.
+
+## Two-dimensional transformations
+
+Similarity transformation uses four fitted parameters (two translations and a common scale/rotation matrix). Affine transformation uses six fitted parameters (two translations and a general 2×2 matrix). Parameters are estimated by unweighted least squares from common points; residuals and RMS are reported. This is a planar coordinate transformation and does not perform datum or projection conversion.

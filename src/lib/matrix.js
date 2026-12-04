@@ -79,6 +79,8 @@ export function qr(matrix) {
   const columns = transpose(matrix);
   const qColumns = [];
   const r = Array.from({ length: columnCount }, () => Array(columnCount).fill(0));
+  const scale = Math.max(...columns.map((column) => Math.hypot(...column)));
+  const rankTolerance = Number.EPSILON * Math.max(rowCount, columnCount) * scale * 100;
   for (let column = 0; column < columnCount; column += 1) {
     let vector = [...columns[column]];
     for (let prior = 0; prior < column; prior += 1) {
@@ -87,9 +89,25 @@ export function qr(matrix) {
       vector = vector.map((value, index) => value - projection * qColumns[prior][index]);
     }
     const norm = Math.hypot(...vector);
-    if (norm <= Number.EPSILON) throw new Error("Matrix columns are linearly dependent.");
+    if (norm <= rankTolerance) throw new Error("Matrix columns are linearly dependent.");
     r[column][column] = norm;
     qColumns.push(vector.map((value) => value / norm));
   }
   return { q: transpose(qColumns), r };
+}
+
+export function solveLeastSquares(matrix, observations) {
+  assertMatrix(matrix);
+  if (!Array.isArray(observations) || observations.length !== matrix.length || observations.some((value) => !Number.isFinite(value))) {
+    throw new Error("Observation vector must match the matrix row count and contain finite values.");
+  }
+  const { q, r } = qr(matrix);
+  const projected = multiply(transpose(q), observations.map((value) => [value])).map((row) => row[0]);
+  const solution = Array(r.length).fill(0);
+  for (let row = r.length - 1; row >= 0; row -= 1) {
+    if (Math.abs(r[row][row]) <= Number.EPSILON) throw new Error("Least-squares design matrix is rank deficient.");
+    const known = r[row].slice(row + 1).reduce((sum, value, index) => sum + value * solution[row + index + 1], 0);
+    solution[row] = (projected[row] - known) / r[row][row];
+  }
+  return solution;
 }
