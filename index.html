@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#e6ede0">
+    <meta name="description" content="Free, offline-ready surveying calculators for coordinate geometry, traverses, area and levelling.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./assets/styles.css">
+    <title>SurveyCalc Pro</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Calculator navigation">
+        <a class="brand" href="./" aria-label="SurveyCalc Pro home">
+          <span class="brand-mark" aria-hidden="true">SC</span>
+          <span>SurveyCalc <b>Pro</b></span>
+        </a>
+        <label class="search-label" for="calculator-search">Find a calculator</label>
+        <input id="calculator-search" type="search" placeholder="Search calculators">
+        <div class="nav-tools">
+          <button type="button" class="nav-filter active" data-filter="all">All tools</button>
+          <button type="button" class="nav-filter" data-filter="favorites">Favourites</button>
+          <button type="button" class="nav-filter" data-filter="recent">Recently used</button>
+        </div>
+        <nav id="calculator-nav" aria-label="Calculator groups"></nav>
+        <div class="sidebar-footer">
+          <label for="theme-setting">Theme</label>
+          <select id="theme-setting">
+            <option value="system">Device</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+      </aside>
+      <main class="main-content">
+        <header class="topbar">
+          <button type="button" class="menu-button" id="menu-button" aria-label="Open calculator menu" aria-expanded="false">Menu</button>
+          <div class="page-heading">
+            <p class="eyebrow">Field calculations, made clear</p>
+            <h1>SurveyCalc Pro</h1>
+          </div>
+          <div class="global-settings" aria-label="Display settings">
+            <label>Decimals
+              <select id="decimals-setting">
+                <option>2</option><option selected>3</option><option>4</option><option>6</option>
+              </select>
+            </label>
+          </div>
+        </header>
+        <section class="workspace" aria-live="polite">
+          <div id="calculator-content"></div>
+        </section>
+        <footer class="disclaimer">
+          For education and checking only. Professional or legal work must be verified by a licensed surveyor.
+        </footer>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./src/ui/app.js"></script>
+  </body>
+</html>

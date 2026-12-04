@@ -1,0 +1,17 @@
+{
+  "name": "SurveyCalc Pro",
+  "short_name": "SurveyCalc",
+  "description": "Free surveying calculators that work offline.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e6ede0",
+  "theme_color": "#e6ede0",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
