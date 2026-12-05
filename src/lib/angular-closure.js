@@ -1,34 +1,55 @@
-import { parseAngle } from "./angles.js";
+import { formatDMS, parseAngle } from "./angles.js";
 
-export function adjustInteriorAngles(observations, toleranceConstant) {
-  if (!Array.isArray(observations) || observations.length < 3) {
-    throw new Error("A closed polygon needs at least three interior angles.");
+const RAD_TO_DEG = 180 / Math.PI;
+const ARCSECONDS_PER_RADIAN = (180 * 3600) / Math.PI;
+
+export function adjustInteriorAngles(angles, toleranceConstantArcseconds, angleType = "interior") {
+  if (!Array.isArray(angles) || angles.length < 3) {
+    throw new Error("Enter at least three traverse angles.");
   }
-  const c = Number(toleranceConstant);
-  if (!Number.isFinite(c) || c <= 0) throw new Error("Enter a positive angular tolerance constant in arcseconds.");
-  const angles = observations.map((observation, index) => {
-    const radians = parseAngle(observation.angle);
-    const degrees = (radians * 180) / Math.PI;
-    if (degrees <= 0 || degrees >= 360) throw new Error(`Angle at ${observation.station || `station ${index + 1}`} must be between 0 and 360 degrees.`);
-    return { station: observation.station || `Station ${index + 1}`, observedDegrees: degrees };
-  });
-  const expectedDegrees = 180 * (angles.length - 2);
-  const observedDegrees = angles.reduce((sum, angle) => sum + angle.observedDegrees, 0);
-  const misclosureArcseconds = (observedDegrees - expectedDegrees) * 3600;
-  const toleranceArcseconds = c * Math.sqrt(angles.length);
-  const correctionDegrees = -misclosureArcseconds / (3600 * angles.length);
+  const constant = Number(toleranceConstantArcseconds);
+  if (!Number.isFinite(constant) || constant < 0) {
+    throw new Error("Tolerance constant must be zero or positive.");
+  }
+
+  const parsed = angles.map((entry, index) => ({
+    station: entry.station || `S${index + 1}`,
+    radians: parseAngle(entry.angle),
+  }));
+  const count = parsed.length;
+  const observedRadians = parsed.reduce((sum, entry) => sum + entry.radians, 0);
+  const expectedRadians = angleType === "exterior"
+    ? (count + 2) * Math.PI
+    : angleType === "deflection"
+      ? (observedRadians >= 0 ? 2 * Math.PI : -2 * Math.PI)
+      : (count - 2) * Math.PI;
+
+  const misclosureRadians = observedRadians - expectedRadians;
+  const correctionRadians = -misclosureRadians / count;
+  const misclosureArcseconds = misclosureRadians * ARCSECONDS_PER_RADIAN;
+  const toleranceArcseconds = constant * Math.sqrt(count);
+
   return {
-    rows: angles.map((angle) => ({
-      ...angle,
-      correctionDegrees,
-      adjustedDegrees: angle.observedDegrees + correctionDegrees,
-    })),
-    count: angles.length,
-    expectedDegrees,
-    observedDegrees,
+    angleType,
+    observedDegrees: observedRadians * RAD_TO_DEG,
+    observedDms: formatDMS(observedRadians, 2),
+    expectedDegrees: expectedRadians * RAD_TO_DEG,
+    expectedDms: formatDMS(expectedRadians, 2),
+    misclosureRadians,
     misclosureArcseconds,
     toleranceArcseconds,
-    correctionDegrees,
-    passesTolerance: Math.abs(misclosureArcseconds) <= toleranceArcseconds,
+    passesTolerance: Math.abs(misclosureArcseconds) <= toleranceArcseconds + 1e-9,
+    correctionPerAngleArcseconds: correctionRadians * ARCSECONDS_PER_RADIAN,
+    rows: parsed.map((entry) => {
+      const adjustedRadians = entry.radians + correctionRadians;
+      return {
+        station: entry.station,
+        observedDegrees: entry.radians * RAD_TO_DEG,
+        observedDms: formatDMS(entry.radians, 2),
+        correctionArcseconds: correctionRadians * ARCSECONDS_PER_RADIAN,
+        adjustedDegrees: adjustedRadians * RAD_TO_DEG,
+        adjustedDms: formatDMS(adjustedRadians, 2),
+      };
+    }),
   };
 }

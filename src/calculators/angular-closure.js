@@ -2,41 +2,77 @@ import { adjustInteriorAngles } from "../lib/angular-closure.js";
 
 function parseAngles(text) {
   const lines = String(text).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 3) throw new Error("Enter at least three traverse angles.");
   return lines.map((line, index) => {
-    const columns = line.includes(",") ? line.split(",").map((part) => part.trim()) : line.split(/\s+/);
-    if (columns.length < 2) throw new Error(`Angle row ${index + 1} needs a station and angle.`);
-    return { station: columns[0], angle: columns.slice(1).join(" ") };
+    const columns = line.includes(",") ? line.split(",").map((part) => part.trim()) : [line];
+    const [station, angle] = columns.length >= 2 ? columns : [`S${index + 1}`, columns[0]];
+    return { station, angle };
   });
 }
 
 export const angularClosureCalculator = {
   id: "angular-closure",
   group: "Traverse",
-  title: "Interior-angle closure",
-  hint: "Check and equally adjust the interior-angle sum of a closed polygon using a user-supplied tolerance constant.",
+  title: "Angular closure & tolerance",
+  hint: "Check observed polygon angles (interior, exterior, or deflection) against ±c√n and distribute correction.",
   example: {
-    tolerance: "30",
-    angles: "A,90 00 10\nB,89 59 50\nC,90 00 20\nD,89 59 40",
+    angleType: "interior",
+    toleranceConstant: "10",
+    angles: "A,89 59 50\nB,90 00 10\nC,90 00 05\nD,89 59 55",
   },
   schema: [
-    { name: "tolerance", label: "Tolerance constant c (arcseconds per √n)", type: "number" },
-    { name: "angles", label: "Angles: station, DMS or decimal angle (one per line)", type: "textarea" },
+    {
+      name: "angleType",
+      label: "Angle type",
+      type: "select",
+      options: [
+        ["interior", "Interior angles: (n − 2) × 180°"],
+        ["exterior", "Exterior angles: (n + 2) × 180°"],
+        ["deflection", "Deflection angles: ±360°"],
+      ],
+    },
+    { name: "toleranceConstant", label: "Tolerance constant c (arcseconds, ±c√n)", type: "number" },
+    { name: "angles", label: "Angles: station, angle (one per line)", type: "textarea" },
   ],
+  csvImport: {
+    targetField: "angles",
+    targetLabel: "Observed traverse angles",
+    placeholder: "station,angle\nA,89 59 50",
+    columns: [
+      { key: "station", label: "Station", required: false, defaultValue: "S", aliases: ["stn", "point", "station"] },
+      { key: "angle", label: "Angle", required: true, aliases: ["observed", "ang", "angle"] },
+    ],
+  },
   render: (renderField) => angularClosureCalculator.schema.map(renderField).join(""),
-  compute: (input) => adjustInteriorAngles(parseAngles(input.angles), input.tolerance),
+  compute: (input) => adjustInteriorAngles(parseAngles(input.angles), input.toleranceConstant, input.angleType),
+  summary: (result, fmt) => [
+    ["Observed sum", `${fmt.formatNumber(result.observedDegrees)}° (${result.observedDms})`],
+    ["Expected sum", `${fmt.formatNumber(result.expectedDegrees)}° (${result.expectedDms})`],
+    ["Angular misclosure", `${fmt.formatNumber(result.misclosureArcseconds)}″`],
+    ["Correction per station", `${fmt.formatNumber(result.correctionPerAngleArcseconds)}″`],
+    ["Allowed tolerance", `±${fmt.formatNumber(result.toleranceArcseconds)}″`],
+    ["Tolerance check", result.passesTolerance ? "Passes" : "Fails"],
+  ],
   working: (result) => [
-    `Expected interior-angle sum = 180° × (n − 2) = ${result.expectedDegrees}°.`,
-    `Observed sum = ${result.observedDegrees}°; angular misclosure = ${result.misclosureArcseconds}″.`,
-    `Allowed tolerance = ±c√n = ±${result.toleranceArcseconds}″; check ${result.passesTolerance ? "Passes" : "Fails"}.`,
-    `Equal correction per angle = ${result.correctionDegrees}°.`,
+    `Angle mode: ${result.angleType}; expected sum = ${result.expectedDms}.`,
+    `Observed sum = ${result.observedDms}; misclosure = ${result.misclosureArcseconds.toFixed(2)}″.`,
+    `Allowable misclosure = ±c√n = ±${result.toleranceArcseconds.toFixed(2)}″ (${result.passesTolerance ? "Passes" : "Fails"}).`,
+    `Uniform correction per angle = ${result.correctionPerAngleArcseconds.toFixed(2)}″.`,
   ],
   table: {
-    title: "Interior-angle adjustments",
-    columns: [["station", "Station"], ["observedDegrees", "Observed (°)"], ["correctionDegrees", "Correction (°)"], ["adjustedDegrees", "Adjusted (°)"]],
+    title: "Adjusted angles",
+    columns: [
+      ["station", "Station"],
+      ["observedDms", "Observed (DMS)"],
+      ["observedDegrees", "Observed (°)"],
+      ["correctionArcseconds", "Correction (″)"],
+      ["adjustedDms", "Adjusted (DMS)"],
+      ["adjustedDegrees", "Adjusted (°)"],
+    ],
     totals: (result) => ({
       station: "Totals",
       observedDegrees: result.observedDegrees,
-      correctionDegrees: result.correctionDegrees * result.count,
+      correctionArcseconds: -result.misclosureArcseconds,
       adjustedDegrees: result.expectedDegrees,
     }),
   },

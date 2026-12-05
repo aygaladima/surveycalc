@@ -1,11 +1,12 @@
 import { adjustTransit } from "../lib/traverse.js";
 import { parseLegs } from "./parse-legs.js";
+import { renderPlanSvg } from "../ui/svg.js";
 
 export const transitCalculator = {
   id: "transit",
   group: "Traverse",
-  title: "Transit traverse adjustment",
-  hint: "Distribute coordinate misclosure in proportion to the absolute latitudes and departures of the legs.",
+  title: "Transit traverse",
+  hint: "Balance a closed traverse in proportion to absolute latitude and departure.",
   example: {
     northing: "1000",
     easting: "1000",
@@ -16,23 +17,54 @@ export const transitCalculator = {
     { name: "easting", label: "Start easting (m)", type: "number" },
     { name: "legs", label: "Legs: station, bearing, distance (one per line)", type: "textarea" },
   ],
+  csvImport: {
+    targetField: "legs",
+    targetLabel: "Traverse legs",
+    placeholder: "station,bearing,distance\nA,90 00 00,100.02",
+    columns: [
+      { key: "station", label: "Station", required: false, defaultValue: "S", aliases: ["stn", "point", "station"] },
+      { key: "bearing", label: "Bearing", required: true, aliases: ["azimuth", "brg", "bearing"] },
+      { key: "distance", label: "Distance (m)", required: true, aliases: ["dist", "length", "distance"] },
+    ],
+  },
   render: (renderField) => transitCalculator.schema.map(renderField).join(""),
   compute: (input) => adjustTransit({ ...input, legs: parseLegs(input.legs) }),
+  summary: (result, fmt) => [
+    ["Perimeter", fmt.formatLength(result.perimeter)],
+    ["Northing misclosure", fmt.formatLength(result.misclosureN)],
+    ["Easting misclosure", fmt.formatLength(result.misclosureE)],
+    ["Closing error", fmt.formatLength(result.closingError)],
+    ["Relative precision", `1 : ${fmt.formatNumber(result.precisionRatio, 0)}`],
+    ["Adjusted close error", `${fmt.formatLength(result.closure.northing)} N, ${fmt.formatLength(result.closure.easting)} E`],
+  ],
+  svg: (result) => renderPlanSvg({
+    title: "Adjusted Transit traverse",
+    polygons: [{ points: [result.start, ...result.rows] }],
+    points: [
+      { ...result.start, label: "Start", fixed: true },
+      ...result.rows.map((r) => ({ easting: r.easting, northing: r.northing, label: r.station })),
+    ],
+  }),
   working: (result) => [
-    `ΣΔN = ${result.misclosureN} m; ΣΔE = ${result.misclosureE} m; closing error = ${result.closingError} m.`,
-    "Transit corrections are distributed by absolute latitude and absolute departure, respectively.",
-    `Adjusted closure: N ${result.closure.northing} m, E ${result.closure.easting} m.`,
+    `ΣΔN = ${result.misclosureN} m; ΣΔE = ${result.misclosureE} m`,
+    `Closing error = √(ΣΔN² + ΣΔE²) = ${result.closingError} m`,
+    `Perimeter = ${result.perimeter} m; relative precision = 1 : ${result.precisionRatio}`,
+    "Transit corrections scale by |ΔN| ÷ Σ|ΔN| and |ΔE| ÷ Σ|ΔE|.",
   ],
   table: {
-    title: "Transit-adjusted traverse",
+    title: "Adjusted traverse (Transit)",
     columns: [
-      ["station", "Station"], ["quadrantBearing", "Bearing"], ["distance", "Distance (m)"],
-      ["latitude", "ΔN (m)"], ["departure", "ΔE (m)"], ["correctionN", "Corr. N (m)"],
-      ["correctionE", "Corr. E (m)"], ["northing", "Adjusted N (m)"], ["easting", "Adjusted E (m)"],
+      ["station", "Station"], ["quadrantBearing", "Bearing"], ["distance", "Distance", "length"],
+      ["latitude", "ΔN", "length"], ["departure", "ΔE", "length"], ["correctionN", "Corr. N", "length"],
+      ["correctionE", "Corr. E", "length"], ["northing", "Adjusted N", "length"], ["easting", "Adjusted E", "length"],
     ],
     totals: (result) => ({
-      station: "Totals", distance: result.perimeter, latitude: result.misclosureN, departure: result.misclosureE,
-      correctionN: -result.misclosureN, correctionE: -result.misclosureE, adjustedLatitude: 0, adjustedDeparture: 0,
+      station: "Totals",
+      distance: result.perimeter,
+      latitude: result.misclosureN,
+      departure: result.misclosureE,
+      correctionN: -result.misclosureN,
+      correctionE: -result.misclosureE,
     }),
   },
 };

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#e6ede0">
-    <meta name="description" content="Free, offline-ready surveying calculators for coordinate geometry, traverses, area and levelling.">
+    <meta name="description" content="Free, offline-ready surveying calculators for COGO, traverses, levelling, least-squares networks, curves, earthworks, total station, geodesy, GNSS, photogrammetry, hydrography and cadastral surveying.">
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="stylesheet" href="./assets/styles.css">
     <title>SurveyCalc Pro</title>
@@ -17,11 +17,11 @@
           <span>SurveyCalc <b>Pro</b></span>
         </a>
         <label class="search-label" for="calculator-search">Find a calculator</label>
-        <input id="calculator-search" type="search" placeholder="Search calculators">
+        <input id="calculator-search" type="search" placeholder="Search (e.g. bowditch, curve)">
         <div class="nav-tools">
           <button type="button" class="nav-filter active" data-filter="all">All tools</button>
           <button type="button" class="nav-filter" data-filter="favorites">Favourites</button>
-          <button type="button" class="nav-filter" data-filter="recent">Recently used</button>
+          <button type="button" class="nav-filter" data-filter="recent">Recent</button>
         </div>
         <nav id="calculator-nav" aria-label="Calculator groups"></nav>
         <div class="sidebar-footer">
@@ -41,6 +41,21 @@
             <h1>SurveyCalc Pro</h1>
           </div>
           <div class="global-settings" aria-label="Display settings">
+            <label>Length
+              <select id="length-unit-setting">
+                <option value="m" selected>m</option>
+                <option value="ft">ft</option>
+                <option value="US survey ft">ftUS</option>
+                <option value="chain">chain</option>
+              </select>
+            </label>
+            <label>Angle
+              <select id="angle-format-setting">
+                <option value="dms" selected>DMS</option>
+                <option value="deg">Deg</option>
+                <option value="gon">Gon</option>
+              </select>
+            </label>
             <label>Decimals
               <select id="decimals-setting">
                 <option>2</option><option selected>3</option><option>4</option><option>6</option>

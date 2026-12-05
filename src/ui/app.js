@@ -1,18 +1,10 @@
 import { calculators } from "../calculators/index.js";
+import { openCsvMapper } from "./csv-mapper.js";
+import { buildResultText, downloadFile, exportResultCsv } from "./export.js";
+import { escapeHtml, fieldMarkup, getSummaryItems, resultsMarkup } from "./renderer.js";
+import { createFormatter, loadSettings, readStorage, STORAGE, writeStorage } from "./settings.js";
 
-const STORAGE = {
-  settings: "surveycalc.settings.v1",
-  drafts: "surveycalc.drafts.v1",
-  favorites: "surveycalc.favorites.v1",
-  recent: "surveycalc.recent.v1",
-  projects: "surveycalc.projects.v1",
-};
-const defaults = { theme: "system", decimals: 3 };
-const savedSettings = readStorage(STORAGE.settings, {});
-const settings = {
-  theme: ["system", "light", "dark"].includes(savedSettings.theme) ? savedSettings.theme : defaults.theme,
-  decimals: [2, 3, 4, 6].includes(Number(savedSettings.decimals)) ? Number(savedSettings.decimals) : defaults.decimals,
-};
+const settings = loadSettings();
 const savedFavorites = readStorage(STORAGE.favorites, []);
 const favorites = new Set(Array.isArray(savedFavorites) ? savedFavorites : []);
 const savedDrafts = readStorage(STORAGE.drafts, {});
@@ -34,133 +26,12 @@ const content = document.querySelector("#calculator-content");
 const search = document.querySelector("#calculator-search");
 const toast = document.querySelector("#toast");
 
-function readStorage(key, fallback) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) || "null");
-    return parsed === null ? fallback : parsed;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeStorage(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character]);
-}
-
-function numberText(value) {
-  if (value === undefined || value === null || value === "") return "—";
-  if (value === Infinity) return "∞";
-  if (typeof value === "number") return Number.isFinite(value) ? value.toFixed(Number(settings.decimals)) : "—";
-  return String(value);
+function formatter() {
+  return createFormatter(settings);
 }
 
 function currentCalculator() {
-  return calculators.find((calculator) => calculator.id === activeId);
-}
-
-function getSummary(calculator, result) {
-  switch (calculator.id) {
-    case "join-polar":
-      return [
-        ["New northing", `${numberText(result.end.northing)} m`],
-        ["New easting", `${numberText(result.end.easting)} m`],
-        ["Whole-circle bearing", `${numberText(result.bearingDegrees)}°`],
-        ["Quadrant bearing", result.quadrantBearing],
-        ["Latitude (ΔN)", `${numberText(result.deltaN)} m`],
-        ["Departure (ΔE)", `${numberText(result.deltaE)} m`],
-      ];
-    case "bowditch":
-      return [
-        ["Perimeter", `${numberText(result.perimeter)} m`],
-        ["Northing misclosure", `${numberText(result.misclosureN)} m`],
-        ["Easting misclosure", `${numberText(result.misclosureE)} m`],
-        ["Closing error", `${numberText(result.closingError)} m`],
-        ["Relative precision", `1 : ${numberText(result.precisionRatio)}`],
-        ["Adjusted close", `${numberText(result.closure.northing)} N, ${numberText(result.closure.easting)} E`],
-      ];
-    case "transit":
-      return [
-        ["Perimeter", `${numberText(result.perimeter)} m`],
-        ["Northing misclosure", `${numberText(result.misclosureN)} m`],
-        ["Easting misclosure", `${numberText(result.misclosureE)} m`],
-        ["Closing error", `${numberText(result.closingError)} m`],
-        ["Relative precision", `1 : ${numberText(result.precisionRatio)}`],
-        ["Adjusted close", `${numberText(result.closure.northing)} N, ${numberText(result.closure.easting)} E`],
-      ];
-    case "angular-closure":
-      return [
-        ["Observed sum", `${numberText(result.observedDegrees)}°`],
-        ["Expected sum", `${numberText(result.expectedDegrees)}°`],
-        ["Angular misclosure", `${numberText(result.misclosureArcseconds)}″`],
-        ["Allowed tolerance", `±${numberText(result.toleranceArcseconds)}″`],
-        ["Tolerance check", result.passesTolerance ? "Passes" : "Fails"],
-      ];
-    case "coordinate-observations":
-      return [
-        ["Coordinate legs", result.rows.length],
-        ["Total distance", `${numberText(result.totalDistance)} m`],
-      ];
-    case "coordinate-transformation":
-      return [
-        ["Method", result.method],
-        ["Translation E", numberText(result.translationE)],
-        ["Translation N", numberText(result.translationN)],
-        ["Residual RMS", numberText(result.rms)],
-        ...(result.scale === undefined ? [] : [["Scale", numberText(result.scale)]]),
-        ...(result.rotationRadians === undefined ? [] : [["Rotation", `${numberText(result.rotationRadians)} rad`]]),
-      ];
-    case "unit-converter":
-      return [["Converted value", `${numberText(result.result.value)} ${result.result.unit}`]];
-    case "coordinate-area":
-      return [
-        ["Area", `${numberText(result.area)} m²`],
-        ["Hectares", `${numberText(result.hectares)} ha`],
-        ["Acres", `${numberText(result.acres)} acres`],
-        ["Perimeter", `${numberText(result.perimeter)} m`],
-        ["Point order", result.orientation],
-        ["Boundary check", result.selfIntersects ? "Self-intersection detected" : "No crossing detected"],
-      ];
-    case "rise-fall":
-      return [
-        ["Starting RL", `${numberText(result.startRL)} m`],
-        ["Closing RL", `${numberText(result.endRL)} m`],
-        ["ΣBS − ΣFS", `${numberText(result.arithmeticDifference)} m`],
-        ["Arithmetic check", "Passes"],
-        ["Set-ups", result.setupCount],
-        ["Closing error", result.closingError === null ? "Not checked" : `${numberText(result.closingError)} m`],
-      ];
-    case "height-of-instrument":
-      return [
-        ["Starting RL", `${numberText(result.startRL)} m`],
-        ["Closing RL", `${numberText(result.endRL)} m`],
-        ["ΣBS − ΣFS", `${numberText(result.arithmeticDifference)} m`],
-        ["Arithmetic check", "Passes"],
-        ["Set-ups", result.setupCount],
-        ["Closing error", result.closingError === null ? "Not checked" : `${numberText(result.closingError)} m`],
-      ];
-    default:
-      return [];
-  }
-}
-
-function renderTable(calculator, result) {
-  if (!calculator.table || !Array.isArray(result.rows)) return "";
-  const { columns, title } = calculator.table;
-  const header = columns.map(([, label]) => `<th scope="col">${escapeHtml(label)}</th>`).join("");
-  const rows = result.rows.map((row) =>
-    `<tr>${columns.map(([key]) => `<td>${escapeHtml(numberText(row[key]))}</td>`).join("")}</tr>`,
-  ).join("");
-  const totalRow = calculator.table.totals ? calculator.table.totals(result) : null;
-  const totals = totalRow
-    ? `<tfoot><tr>${columns.map(([key]) => `<td>${escapeHtml(numberText(totalRow[key]))}</td>`).join("")}</tr></tfoot>`
-    : "";
-  return `<div class="table-wrap"><table><caption>${escapeHtml(title)}</caption><thead><tr>${header}</tr></thead><tbody>${rows}</tbody>${totals}</table></div>`;
+  return calculators.find((calculator) => calculator.id === activeId) || calculators[0];
 }
 
 function showToast(message) {
@@ -186,29 +57,11 @@ function renderNavigation() {
     : `<p class="empty-note">No calculators match this filter.</p>`;
 }
 
-function fieldMarkup(field) {
-  const value = currentInputs[field.name] ?? "";
-  const optional = field.optional ? " (optional)" : "";
-  const common = `id="field-${escapeHtml(field.name)}" name="${escapeHtml(field.name)}"`;
-  if (field.type === "select") {
-    return `<label class="field" for="field-${escapeHtml(field.name)}">${escapeHtml(field.label)}<select ${common}>${field.options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${currentInputs[field.name] === value ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select></label>`;
-  }
-  if (field.type === "textarea") {
-    return `<label class="field field-wide" for="field-${escapeHtml(field.name)}">${escapeHtml(field.label)}${optional}<textarea ${common} rows="6" spellcheck="false">${escapeHtml(value)}</textarea></label>`;
-  }
-  return `<label class="field" for="field-${escapeHtml(field.name)}">${escapeHtml(field.label)}${optional}<input ${common} type="${field.type === "number" ? "number" : "text"}" ${field.type === "number" ? 'step="any"' : ""} value="${escapeHtml(value)}"></label>`;
-}
-
-function resultsMarkup(calculator, result) {
-  if (!result) return `<p class="empty-note">Enter valid values to see the result.</p>`;
-  const summary = getSummary(calculator, result);
-  const warnings = calculator.warnings ? calculator.warnings(result) : [];
-  return `${warnings.map((warning) => `<p class="warning" role="status">${escapeHtml(warning)}</p>`).join("")}<dl class="result-grid">${summary.map(([label, value]) => `<div class="result-item"><dt>${escapeHtml(label)}</dt><dd class="${value === "Passes" ? "pass" : value === "Fails" ? "fail" : ""}">${escapeHtml(value)}</dd></div>`).join("")}</dl>${renderTable(calculator, result)}`;
-}
-
 function renderCalculator() {
   const calculator = currentCalculator();
+  const fmt = formatter();
   const errorMarkup = currentError ? `<p class="error-message" role="alert">${escapeHtml(currentError)}</p>` : "";
+  const preRunInfo = !currentResult && calculator.preRunInfo ? calculator.preRunInfo(currentInputs) : "";
   renderNavigation();
   content.innerHTML = `<article class="calculator-card">
     <header class="calculator-header">
@@ -221,16 +74,22 @@ function renderCalculator() {
       <button type="button" role="tab" id="tab-working" aria-controls="panel-working" aria-selected="${activeTab === "working"}" data-tab="working">Show working</button>
     </div>
     <section class="tab-panel" id="panel-inputs" role="tabpanel" aria-labelledby="tab-inputs" ${activeTab !== "inputs" ? "hidden" : ""}>
-      <form id="calculator-form" novalidate><div class="form-grid">${calculator.render(fieldMarkup)}</div>
-      <div class="button-row"><button class="primary-button" type="submit">Compute</button><button class="secondary-button" type="button" data-action="example">Load example</button><button class="secondary-button" type="button" data-action="clear">Clear</button></div></form>
+      <form id="calculator-form" novalidate><div class="form-grid">${calculator.render((field) => fieldMarkup(field, currentInputs))}</div>
+      <div class="button-row">
+        <button class="primary-button" type="submit">Compute</button>
+        <button class="secondary-button" type="button" data-action="example">Load example</button>
+        <button class="secondary-button" type="button" data-action="clear">Clear</button>
+        ${calculator.csvImport ? `<button class="secondary-button" type="button" data-action="import-csv">Import CSV</button>` : ""}
+      </div></form>
+      <div id="csv-mapper-slot"></div>
       <p class="error-message" id="calculation-error" role="alert">${escapeHtml(currentError)}</p>
     </section>
     <section class="tab-panel" id="panel-results" role="tabpanel" aria-labelledby="tab-results" ${activeTab !== "results" ? "hidden" : ""}>
-      <div id="results-panel">${errorMarkup || resultsMarkup(calculator, currentResult)}</div>
+      <div id="results-panel">${errorMarkup || resultsMarkup(calculator, currentResult, fmt)}${preRunInfo}</div>
       <div class="button-row output-actions"><button type="button" class="secondary-button" data-action="copy">Copy results</button><button type="button" class="secondary-button" data-action="csv">Export CSV</button><button type="button" class="secondary-button" data-action="print">Print / PDF</button></div>
     </section>
     <section class="tab-panel" id="panel-working" role="tabpanel" aria-labelledby="tab-working" ${activeTab !== "working" ? "hidden" : ""}>
-      <ol class="working-list" id="working-panel">${currentResult ? calculator.working(currentResult).map((step) => `<li>${escapeHtml(step)}</li>`).join("") : ""}</ol>
+      <ol class="working-list" id="working-panel">${currentResult ? calculator.working(currentResult, fmt).map((step) => `<li>${escapeHtml(step)}</li>`).join("") : ""}</ol>
     </section>
     <section class="project-tools" aria-label="Browser projects">
       <label for="project-name">Project name</label><input id="project-name" type="text" placeholder="e.g. Site traverse">
@@ -246,24 +105,29 @@ function renderCalculator() {
 
 function refreshOutput() {
   const calculator = currentCalculator();
+  const fmt = formatter();
   const resultsPanel = document.querySelector("#results-panel");
   const workingPanel = document.querySelector("#working-panel");
   const errorPanel = document.querySelector("#calculation-error");
   if (errorPanel) errorPanel.textContent = currentError;
-  if (resultsPanel) resultsPanel.innerHTML = currentError
-    ? `<p class="error-message" role="alert">${escapeHtml(currentError)}</p>`
-    : resultsMarkup(calculator, currentResult);
+  if (resultsPanel) {
+    resultsPanel.innerHTML = currentError
+      ? `<p class="error-message" role="alert">${escapeHtml(currentError)}</p>`
+      : resultsMarkup(calculator, currentResult, fmt);
+  }
   if (workingPanel) {
     workingPanel.innerHTML = currentError || !currentResult
       ? ""
-      : calculator.working(currentResult).map((step) => `<li>${escapeHtml(step)}</li>`).join("");
+      : calculator.working(currentResult, fmt).map((step) => `<li>${escapeHtml(step)}</li>`).join("");
   }
 }
 
 function readFormValues() {
   const values = {};
   currentCalculator().schema.forEach((field) => {
-    values[field.name] = document.querySelector(`[name="${CSS.escape(field.name)}"]`).value.trim();
+    const el = document.querySelector(`[name="${CSS.escape(field.name)}"]`);
+    if (!el) return;
+    values[field.name] = field.type === "checkbox" ? Boolean(el.checked) : el.value.trim();
   });
   return values;
 }
@@ -286,7 +150,7 @@ function setCalculator(id) {
   activeId = id;
   const calculator = currentCalculator();
   currentInputs = { ...calculator.example, ...(drafts[id] || {}) };
-  recent = [id, ...recent.filter((recentId) => recentId !== id)].slice(0, 5);
+  recent = [id, ...recent.filter((recentId) => recentId !== id)].slice(0, 6);
   writeStorage(STORAGE.recent, recent);
   activeTab = "results";
   currentError = "";
@@ -308,50 +172,41 @@ function setTab(tab) {
   });
 }
 
-function resultText() {
-  if (!currentResult || currentError) throw new Error(currentError || "There are no results to export.");
-  const calculator = currentCalculator();
-  const summary = getSummary(calculator, currentResult).map(([label, value]) => `${label}: ${value}`).join("\n");
-  return `${calculator.title}\n${summary}`;
-}
-
-function downloadFile(filename, contentText, type) {
-  const blob = new Blob([contentText], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function csvEscape(value) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
-}
-
-function exportCsv() {
-  const calculator = currentCalculator();
-  if (!currentResult || currentError) throw new Error(currentError || "There are no results to export.");
-  if (!calculator.table) {
-    downloadFile(`${calculator.id}-results.csv`, `Result,Value\n${getSummary(calculator, currentResult).map(([key, value]) => `${csvEscape(key)},${csvEscape(value)}`).join("\n")}`, "text/csv");
-    return;
-  }
-  const headers = calculator.table.columns.map(([, label]) => csvEscape(label)).join(",");
-  const rows = currentResult.rows.map((row) => calculator.table.columns.map(([key]) => csvEscape(row[key])).join(","));
-  const totalRow = calculator.table.totals ? calculator.table.totals(currentResult) : null;
-  const totals = totalRow ? calculator.table.columns.map(([key]) => csvEscape(totalRow[key])).join(",") : null;
-  downloadFile(`${calculator.id}-results.csv`, [headers, ...rows, ...(totals ? [totals] : [])].join("\n"), "text/csv");
-}
-
 function bindCalculatorEvents() {
   document.querySelector("#calculator-form").addEventListener("submit", (event) => {
     event.preventDefault();
     calculate();
     setTab("results");
   });
-  document.querySelectorAll("#calculator-form input, #calculator-form textarea").forEach((field) => {
-    field.addEventListener("input", calculate);
+  document.querySelectorAll("#calculator-form input, #calculator-form textarea, #calculator-form select").forEach((field) => {
+    const eventName = field.tagName === "SELECT" || field.type === "checkbox" ? "change" : "input";
+    field.addEventListener(eventName, calculate);
   });
+  const importInput = document.querySelector("#import-projects");
+  if (importInput) {
+    importInput.addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const imported = JSON.parse(await file.text());
+        if (!Array.isArray(imported) || imported.some((project) =>
+          typeof project.name !== "string" || typeof project.calculatorId !== "string" || !project.inputs || typeof project.inputs !== "object",
+        )) throw new Error("This file is not a valid SurveyCalc projects export.");
+        imported.forEach((project) => {
+          const index = projects.findIndex((existing) => existing.name === project.name);
+          if (index >= 0) projects[index] = project;
+          else projects.push(project);
+        });
+        writeStorage(STORAGE.projects, projects);
+        renderCalculator();
+        showToast("Projects imported.");
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "The project file could not be imported.");
+      } finally {
+        event.target.value = "";
+      }
+    });
+  }
 }
 
 function toggleFavorite(id) {
@@ -374,27 +229,51 @@ content.addEventListener("click", async (event) => {
   if (button.dataset.tab) return setTab(button.dataset.tab);
   const action = button.dataset.action;
   if (!action) return;
+  const calculator = currentCalculator();
+  const fmt = formatter();
   try {
     if (action === "example") {
-      currentInputs = { ...currentCalculator().example };
+      currentInputs = { ...calculator.example };
       drafts[activeId] = currentInputs;
       writeStorage(STORAGE.drafts, drafts);
       currentError = "";
-      currentResult = currentCalculator().compute(currentInputs);
+      currentResult = calculator.compute(currentInputs);
       renderCalculator();
     } else if (action === "clear") {
-      currentInputs = Object.fromEntries(currentCalculator().schema.map((field) => [field.name, ""]));
+      currentInputs = Object.fromEntries(calculator.schema.map((field) => [
+        field.name,
+        field.type === "select" ? (field.options[0]?.[0] ?? "") : field.type === "checkbox" ? false : "",
+      ]));
       drafts[activeId] = currentInputs;
       writeStorage(STORAGE.drafts, drafts);
       currentError = "Enter values to calculate a result.";
       currentResult = null;
       renderCalculator();
       setTab("inputs");
+    } else if (action === "import-csv" && calculator.csvImport) {
+      const slot = document.querySelector("#csv-mapper-slot");
+      openCsvMapper({
+        container: slot,
+        config: calculator.csvImport,
+        onApply: (mappedText) => {
+          const fieldName = calculator.csvImport.targetField;
+          const fieldEl = document.querySelector(`[name="${CSS.escape(fieldName)}"]`);
+          if (fieldEl) {
+            fieldEl.value = mappedText;
+            calculate();
+            showToast("CSV rows imported.");
+          }
+        },
+      });
     } else if (action === "copy") {
-      await navigator.clipboard.writeText(resultText());
+      if (!currentResult || currentError) throw new Error(currentError || "There are no results to copy.");
+      const summaryItems = getSummaryItems(calculator, currentResult, fmt);
+      await navigator.clipboard.writeText(buildResultText(calculator, currentResult, summaryItems));
       showToast("Results copied.");
     } else if (action === "csv") {
-      exportCsv();
+      if (!currentResult || currentError) throw new Error(currentError || "There are no results to export.");
+      const summaryItems = getSummaryItems(calculator, currentResult, fmt);
+      exportResultCsv(calculator, currentResult, summaryItems, fmt);
       showToast("CSV download started.");
     } else if (action === "print") {
       window.print();
@@ -409,9 +288,11 @@ content.addEventListener("click", async (event) => {
       renderCalculator();
       showToast("Project saved in this browser.");
     } else if (action === "load-project") {
-      const index = Number(document.querySelector("#project-select").value);
+      const selectEl = document.querySelector("#project-select");
+      if (selectEl.value === "") throw new Error("Choose a valid saved project first.");
+      const index = Number(selectEl.value);
       const project = projects[index];
-      if (!project || !calculators.some((calculator) => calculator.id === project.calculatorId)) {
+      if (!project || !calculators.some((c) => c.id === project.calculatorId)) {
         throw new Error("Choose a valid saved project first.");
       }
       activeId = project.calculatorId;
@@ -431,29 +312,6 @@ content.addEventListener("click", async (event) => {
     }
   } catch (error) {
     showToast(error instanceof Error ? error.message : "That action could not be completed.");
-  }
-});
-
-document.querySelector("#import-projects").addEventListener("change", async (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  try {
-    const imported = JSON.parse(await file.text());
-    if (!Array.isArray(imported) || imported.some((project) =>
-      typeof project.name !== "string" || typeof project.calculatorId !== "string" || !project.inputs || typeof project.inputs !== "object",
-    )) throw new Error("This file is not a valid SurveyCalc projects export.");
-    imported.forEach((project) => {
-      const index = projects.findIndex((existing) => existing.name === project.name);
-      if (index >= 0) projects[index] = project;
-      else projects.push(project);
-    });
-    writeStorage(STORAGE.projects, projects);
-    renderCalculator();
-    showToast("Projects imported.");
-  } catch (error) {
-    showToast(error instanceof Error ? error.message : "The project file could not be imported.");
-  } finally {
-    event.target.value = "";
   }
 });
 
@@ -481,22 +339,25 @@ document.querySelectorAll(".nav-filter").forEach((button) => {
   });
 });
 
-document.querySelector("#theme-setting").value = settings.theme;
-document.querySelector("#decimals-setting").value = String(settings.decimals);
-document.querySelector("#theme-setting").addEventListener("change", (event) => {
-  settings.theme = event.target.value;
-  writeStorage(STORAGE.settings, settings);
-  applyTheme();
-});
-document.querySelector("#decimals-setting").addEventListener("change", (event) => {
-  settings.decimals = Number(event.target.value);
-  writeStorage(STORAGE.settings, settings);
-  renderCalculator();
-});
+function bindGlobalSelect(selector, key, onChange) {
+  const el = document.querySelector(selector);
+  if (!el) return;
+  el.value = String(settings[key]);
+  el.addEventListener("change", (event) => {
+    settings[key] = key === "decimals" ? Number(event.target.value) : event.target.value;
+    writeStorage(STORAGE.settings, settings);
+    onChange();
+  });
+}
 
 function applyTheme() {
   document.documentElement.dataset.theme = settings.theme === "system" ? "" : settings.theme;
 }
+
+bindGlobalSelect("#theme-setting", "theme", applyTheme);
+bindGlobalSelect("#decimals-setting", "decimals", renderCalculator);
+bindGlobalSelect("#length-unit-setting", "lengthUnit", renderCalculator);
+bindGlobalSelect("#angle-format-setting", "angleFormat", renderCalculator);
 
 document.querySelector("#menu-button").addEventListener("click", (event) => {
   const sidebar = document.querySelector("#sidebar");
